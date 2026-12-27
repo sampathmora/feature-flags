@@ -207,6 +207,8 @@ export function FlagEditor({
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [confirmToggle, setConfirmToggle] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
+  const [confirmType, setConfirmType] = useState<FlagType | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<string | null>(null);
   const dirty = useMemo(() => JSON.stringify(flag) !== JSON.stringify(baseline), [flag, baseline]);
 
@@ -240,7 +242,7 @@ export function FlagEditor({
         rule.serve.rollout.variations.reduce((sum, item) => sum + item.weight, 0) !== 100,
     );
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
     if (!flag.key.trim()) {
       setError("Key is required. Use a stable id such as new-checkout.");
       return;
@@ -249,6 +251,11 @@ export function FlagEditor({
       setError("Each percentage rollout must total 100% before you save.");
       return;
     }
+    if (envKey === "prod" && !confirmed) {
+      setConfirmSave(true);
+      return;
+    }
+    setConfirmSave(false);
     setSaving(true);
     setError(null);
     try {
@@ -347,9 +354,7 @@ export function FlagEditor({
               value={flag.type}
               onChange={(e) => {
                 if (!isNew) return;
-                if (!window.confirm("Changing type resets variations and targeting. Continue?")) return;
-                const next = emptyFlag(e.target.value as FlagType);
-                setFlag({ ...next, key: flag.key, name: flag.name, description: flag.description });
+                setConfirmType(e.target.value as FlagType);
               }}
             >
               <option value="boolean">Boolean</option>
@@ -404,11 +409,16 @@ export function FlagEditor({
                 onChange={(e) => setFlag(renameVariation(flag, index, e.target.value))}
               />
               {flag.type === "boolean" ? (
-                <div className="flex min-h-11 overflow-hidden rounded-lg border border-line">
+                <div
+                  className="flex min-h-11 overflow-hidden rounded-lg border border-line"
+                  role="group"
+                  aria-label={`Variation ${index + 1} value`}
+                >
                   {[true, false].map((value) => (
                     <button
                       key={String(value)}
                       type="button"
+                      aria-pressed={variation.value === value}
                       className={`flex-1 text-sm font-medium ${
                         variation.value === value ? "bg-accent text-white" : "bg-surface text-ink"
                       }`}
@@ -629,6 +639,32 @@ export function FlagEditor({
           : `Targeting rules in ${envName} will start serving again.`}
       </Dialog>
       <Dialog
+        open={confirmSave}
+        title={`Save to ${envName}?`}
+        confirmLabel={`Save to ${envName}`}
+        danger
+        confirmTestId="confirm-save"
+        onClose={() => setConfirmSave(false)}
+        onConfirm={() => void save(true)}
+      >
+        This writes the current targeting for {flag.key || "this flag"} to {envName}. Live traffic will use the saved configuration.
+      </Dialog>
+      <Dialog
+        open={Boolean(confirmType)}
+        title="Change flag type?"
+        confirmLabel="Reset variations"
+        danger
+        onClose={() => setConfirmType(null)}
+        onConfirm={() => {
+          if (!confirmType) return;
+          const next = emptyFlag(confirmType);
+          setFlag({ ...next, key: flag.key, name: flag.name, description: flag.description });
+          setConfirmType(null);
+        }}
+      >
+        Changing type resets variations and targeting for this new flag.
+      </Dialog>
+      <Dialog
         open={confirmDelete}
         title={`Delete ${flag.key} in ${envName}?`}
         confirmLabel={`Delete in ${envName}`}
@@ -676,6 +712,7 @@ function ChipList({
             key={value}
             type="button"
             className="rounded-full border border-line bg-canvas px-2.5 py-1 font-mono text-sm"
+            aria-label={`Remove ${value} from ${label}`}
             onClick={() => onChange(values.filter((item) => item !== value))}
           >
             {value} ×

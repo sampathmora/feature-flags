@@ -79,7 +79,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         aria-label={`Copy ${envName} SDK key`}
         onClick={() => void copySdkKey()}
       >
-        {copied ? "Copied" : environment?.sdkKey ? `Copy SDK key · ${environment.sdkKey.slice(0, 14)}…` : "Loading SDK key"}
+        {copied ? "Copied" : environment?.sdkKey ? "Copy SDK key" : "Loading SDK key"}
       </Button>
       <p className="sr-only" role="status">
         {copied ? "SDK key copied" : ""}

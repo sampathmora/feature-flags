@@ -128,7 +128,7 @@ export function Playground({
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-surface p-4 shadow-panel" data-testid="playground">
+    <section className="h-fit self-start rounded-2xl border border-line bg-surface p-4 shadow-panel" data-testid="playground">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Evaluation playground</h2>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "./Button";
 
 export function Dialog({
@@ -25,6 +25,7 @@ export function Dialog({
   confirmTestId?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const node = ref.current;
@@ -36,10 +37,11 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       className="w-[min(92vw,440px)] rounded-2xl border border-line bg-surface p-5 text-ink shadow-panel backdrop:bg-[#12151a]/40"
       onClose={onClose}
     >
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
       <div className="mt-2 text-sm text-muted">{children}</div>
       <div className="mt-5 flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onClose}>

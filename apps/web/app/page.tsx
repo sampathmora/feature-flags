@@ -175,7 +175,9 @@ export default function FlagsPage() {
           )}
         </div>
       </div>
-      <Playground envKey={envKey} envName={envName} flags={flags} />
+      <div className="lg:sticky lg:top-6">
+        <Playground envKey={envKey} envName={envName} flags={flags} />
+      </div>
       <Dialog
         open={Boolean(pending)}
         title={pending?.enabled ? `Disable in ${envName}?` : `Enable in ${envName}?`}

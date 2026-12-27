@@ -47,7 +47,9 @@ export default function AuditPage() {
             {rows.map((row) => (
               <li key={row.id} className="grid gap-2 p-4 md:grid-cols-[240px_120px_1fr]">
                 <p className="whitespace-nowrap font-mono text-sm text-muted">{new Date(row.timestamp).toLocaleString()}</p>
-                <Badge>{row.action}</Badge>
+                <div>
+                  <Badge>{row.action}</Badge>
+                </div>
                 <div>
                   {row.entityType === "flag" ? (
                     <Link href={`/flags/${row.entityKey}?env=${envKey}`} className="font-semibold hover:text-accent">
