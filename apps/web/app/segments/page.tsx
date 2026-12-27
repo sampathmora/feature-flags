@@ -25,6 +25,7 @@ export default function SegmentsPage() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Segment | null>(null);
+  const [confirmSave, setConfirmSave] = useState(false);
 
   const load = async () => {
     try {
@@ -42,11 +43,16 @@ export default function SegmentsPage() {
     void load();
   }, [envKey]);
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
     if (!draft.key.trim()) {
       setError("Segment key is required.");
       return;
     }
+    if (envKey === "prod" && !confirmed) {
+      setConfirmSave(true);
+      return;
+    }
+    setConfirmSave(false);
     setError(null);
     try {
       if (editingKey) await api.updateSegment(envKey, editingKey, draft);
@@ -274,6 +280,17 @@ export default function SegmentsPage() {
           </Button>
         </div>
       </div>
+      <Dialog
+        open={confirmSave}
+        title={`${editingKey ? "Update" : "Create"} segment in ${envName}?`}
+        confirmLabel={`${editingKey ? "Update" : "Create"} in ${envName}`}
+        danger
+        confirmTestId="confirm-save-segment"
+        onClose={() => setConfirmSave(false)}
+        onConfirm={() => void save(true)}
+      >
+        This writes segment {draft.key || "changes"} to {envName}. Flags that use this segment will evaluate against the saved membership.
+      </Dialog>
       <Dialog
         open={Boolean(pendingDelete)}
         title={`Delete ${pendingDelete?.key} in ${envName}?`}

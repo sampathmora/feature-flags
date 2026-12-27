@@ -198,7 +198,7 @@ export function FlagEditor({
   isNew?: boolean;
 }) {
   const router = useRouter();
-  const { envName } = useEnv();
+  const { envName, setEditorDirty } = useEnv();
   const [flag, setFlag] = useState<Flag>(initial ?? emptyFlag());
   const [baseline, setBaseline] = useState<Flag>(initial ?? emptyFlag());
   const [segments, setSegments] = useState<Segment[]>([]);
@@ -211,6 +211,11 @@ export function FlagEditor({
   const [confirmType, setConfirmType] = useState<FlagType | null>(null);
   const [confirmLeave, setConfirmLeave] = useState<string | null>(null);
   const dirty = useMemo(() => JSON.stringify(flag) !== JSON.stringify(baseline), [flag, baseline]);
+
+  useEffect(() => {
+    setEditorDirty(dirty);
+    return () => setEditorDirty(false);
+  }, [dirty, setEditorDirty]);
 
   useEffect(() => {
     if (initial) {
@@ -607,14 +612,16 @@ export function FlagEditor({
         ) : null}
       </div>
       {!isNew ? (
-        <Playground
-          envKey={envKey}
-          envName={envName}
-          flag={flag}
-          draft={flag}
-          dirty={dirty}
-          segments={segments}
-        />
+        <div className="lg:sticky lg:top-6">
+          <Playground
+            envKey={envKey}
+            envName={envName}
+            flag={flag}
+            draft={flag}
+            dirty={dirty}
+            segments={segments}
+          />
+        </div>
       ) : null}
 
       <Dialog

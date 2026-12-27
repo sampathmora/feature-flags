@@ -12,6 +12,8 @@ interface EnvContextValue {
   setEnvKey: (key: string) => void;
   refresh: () => Promise<void>;
   loadError: string | null;
+  editorDirty: boolean;
+  setEditorDirty: (dirty: boolean) => void;
 }
 
 const EnvContext = createContext<EnvContextValue | undefined>(undefined);
@@ -25,6 +27,7 @@ export function EnvProvider({ children }: { children: React.ReactNode }) {
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [envKey, setEnvKeyState] = useState("dev");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [editorDirty, setEditorDirty] = useState(false);
 
   const persist = (key: string) => {
     setEnvKeyState(key);
@@ -62,8 +65,10 @@ export function EnvProvider({ children }: { children: React.ReactNode }) {
       setEnvKey: persist,
       refresh,
       loadError,
+      editorDirty,
+      setEditorDirty,
     }),
-    [environments, envKey, environment, loadError],
+    [environments, envKey, environment, loadError, editorDirty],
   );
 
   return <EnvContext.Provider value={value}>{children}</EnvContext.Provider>;

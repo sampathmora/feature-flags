@@ -7,11 +7,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body !== undefined) {
     headers["content-type"] = "application/json";
   }
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Could not reach the flag API. Check that the API is running and retry.");
+  }
   if (!response.ok) {
     const text = await response.text();
     let message = text || `Request failed: ${response.status}`;
