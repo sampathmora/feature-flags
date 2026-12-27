@@ -27,7 +27,7 @@ test("create segment, target a flag, evaluate playground, and kill-switch", asyn
   await page.getByTestId("segment-name").fill("E2E testers");
   await page.getByTestId("segment-included").fill(matchingUser);
   await page.getByTestId("save-segment").click();
-  await expect(page.getByText(segmentKey)).toBeVisible();
+  await expect(page.getByText(segmentKey, { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Flags" }).click();
   await page.getByTestId("create-flag").click();
@@ -40,22 +40,28 @@ test("create segment, target a flag, evaluate playground, and kill-switch", asyn
   await page.getByTestId("save-flag").click();
   await expect(page).toHaveURL(new RegExp(`/flags/${flagKey}`));
 
+  await page.getByTestId("editor-toggle").click();
+  await page.getByTestId("confirm-toggle").click();
+  await expect(page.getByTestId("editor-toggle")).toHaveAttribute("aria-checked", "true");
+
+  await page.getByRole("button", { name: "Edit as JSON" }).click();
   await page.getByTestId("playground-targeting-key").fill(matchingUser);
   await page.getByTestId("playground-attributes").fill("{}");
   await page.getByTestId("playground-evaluate").click();
   await expect(page.getByTestId("playground-value")).toHaveText("true");
-  await expect(page.getByTestId("playground-reason")).toHaveText("TARGETING_MATCH");
+  await expect(page.getByTestId("playground-reason-code")).toHaveText("TARGETING_MATCH");
 
   await page.getByTestId("playground-targeting-key").fill(otherUser);
   await page.getByTestId("playground-evaluate").click();
   await expect(page.getByTestId("playground-value")).toHaveText("false");
 
   await page.getByTestId("editor-toggle").click();
-  await expect(page.getByTestId("editor-toggle")).toHaveText("Turn on");
+  await page.getByTestId("confirm-toggle").click();
+  await expect(page.getByTestId("editor-toggle")).toHaveAttribute("aria-checked", "false");
   await page.getByTestId("playground-targeting-key").fill(matchingUser);
   await page.getByTestId("playground-evaluate").click();
   await expect(page.getByTestId("playground-value")).toHaveText("false");
-  await expect(page.getByTestId("playground-reason")).toHaveText("DISABLED");
+  await expect(page.getByTestId("playground-reason-code")).toHaveText("DISABLED");
 
   fs.mkdirSync("/opt/cursor/artifacts", { recursive: true });
   await page.screenshot({ path: "/opt/cursor/artifacts/feature_flags_dashboard.png", fullPage: true });

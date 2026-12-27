@@ -8,37 +8,62 @@ interface EnvContextValue {
   environments: Environment[];
   envKey: string;
   environment?: Environment;
+  envName: string;
   setEnvKey: (key: string) => void;
   refresh: () => Promise<void>;
+  loadError: string | null;
 }
 
 const EnvContext = createContext<EnvContextValue | undefined>(undefined);
 
+function readStoredEnv(): string {
+  if (typeof window === "undefined") return "dev";
+  return new URLSearchParams(window.location.search).get("env") || sessionStorage.getItem("ff-env") || "dev";
+}
+
 export function EnvProvider({ children }: { children: React.ReactNode }) {
   const [environments, setEnvironments] = useState<Environment[]>([]);
-  const [envKey, setEnvKey] = useState("dev");
+  const [envKey, setEnvKeyState] = useState("dev");
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const persist = (key: string) => {
+    setEnvKeyState(key);
+    sessionStorage.setItem("ff-env", key);
+    const url = new URL(window.location.href);
+    url.searchParams.set("env", key);
+    window.history.replaceState({}, "", url);
+  };
 
   const refresh = async () => {
-    const rows = await api.environments();
-    setEnvironments(rows);
-    if (!rows.some((row) => row.key === envKey) && rows[0]) {
-      setEnvKey(rows[0].key);
+    try {
+      const rows = await api.environments();
+      setEnvironments(rows);
+      setLoadError(null);
+      const stored = readStoredEnv();
+      if (rows.some((row) => row.key === stored)) persist(stored);
+      else if (rows[0]) persist(rows[0].key);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load environments");
     }
   };
 
   useEffect(() => {
+    setEnvKeyState(readStoredEnv());
     void refresh();
   }, []);
 
+  const environment = environments.find((e) => e.key === envKey);
   const value = useMemo(
     () => ({
       environments,
       envKey,
-      environment: environments.find((e) => e.key === envKey),
-      setEnvKey,
+      environment,
+      envName: environment?.name ?? envKey,
+      setEnvKey: persist,
       refresh,
+      loadError,
     }),
-    [environments, envKey],
+    [environments, envKey, environment, loadError],
   );
 
   return <EnvContext.Provider value={value}>{children}</EnvContext.Provider>;

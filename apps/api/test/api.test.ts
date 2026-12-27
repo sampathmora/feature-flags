@@ -55,7 +55,7 @@ describe("admin API", () => {
       method: "POST",
       url: "/api/v1/environments/dev/flags/payments-v2/toggle",
     });
-    expect(toggled.json().enabled).toBe(false);
+    expect(toggled.json().enabled).toBe(true);
 
     const audit = await built.app.inject({ method: "GET", url: "/api/v1/environments/dev/audit" });
     const actions = (audit.json() as Array<{ action: string; entityKey: string }>)

@@ -30,7 +30,7 @@ export function normalizeFlagInput(
     name: body.name ?? body.key,
     description: body.description ?? "",
     type: body.type,
-    enabled: body.enabled ?? true,
+    enabled: body.enabled ?? false,
     variations,
     offVariation: body.offVariation ?? defaultOffVariation(body.type),
     fallthrough: body.fallthrough ?? defaultFallthrough(body.type),

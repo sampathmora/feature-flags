@@ -2,58 +2,56 @@
 
 import { useEffect, useState } from "react";
 import { useEnv } from "@/components/EnvProvider";
+import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
+import { Field, Input } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
 import { api } from "@/lib/api";
+import { OPERATOR_LABELS } from "@/lib/copy";
 import type { Operator, Segment } from "@/lib/types";
 
-const OPERATORS: Operator[] = [
-  "equals",
-  "not_equals",
-  "in",
-  "not_in",
-  "contains",
-  "starts_with",
-  "ends_with",
-  "regex",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-];
+const OPERATORS = Object.keys(OPERATOR_LABELS) as Operator[];
 
 function emptySegment(): Segment {
-  return {
-    key: "",
-    name: "",
-    description: "",
-    includedKeys: [],
-    excludedKeys: [],
-    rules: [],
-  };
+  return { key: "", name: "", description: "", includedKeys: [], excludedKeys: [], rules: [] };
 }
 
 export default function SegmentsPage() {
-  const { envKey } = useEnv();
+  const { envKey, envName } = useEnv();
   const [segments, setSegments] = useState<Segment[]>([]);
   const [draft, setDraft] = useState<Segment>(emptySegment());
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Segment | null>(null);
 
   const load = async () => {
-    setSegments(await api.segments(envKey));
+    try {
+      setSegments(await api.segments(envKey));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load segments. Retry.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
+    setLoading(true);
     void load();
   }, [envKey]);
 
   const save = async () => {
+    if (!draft.key.trim()) {
+      setError("Segment key is required.");
+      return;
+    }
     setError(null);
     try {
-      if (editingKey) {
-        await api.updateSegment(envKey, editingKey, draft);
-      } else {
-        await api.createSegment(envKey, draft);
-      }
+      if (editingKey) await api.updateSegment(envKey, editingKey, draft);
+      else await api.createSegment(envKey, draft);
+      setNotice(`${editingKey ? "Updated" : "Created"} segment ${draft.key} in ${envName}.`);
       setDraft(emptySegment());
       setEditingKey(null);
       await load();
@@ -63,115 +61,140 @@ export default function SegmentsPage() {
   };
 
   return (
-    <div className="p-6 grid grid-cols-[1fr_420px] gap-6">
+    <div className="mx-auto grid max-w-[1400px] gap-6 p-4 lg:grid-cols-[minmax(0,1fr)_400px] lg:p-6">
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Segments</h1>
-        <p className="text-sm text-slate-400">Reusable user groups with includes, excludes, and attribute rules.</p>
+        <div>
+          <h1 className="text-2xl font-semibold">Segments</h1>
+          <p className="text-sm text-muted">Reusable user groups for {envName}.</p>
+        </div>
+        {loading ? <p className="text-sm text-muted">Loading segments…</p> : null}
+        {error ? (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {notice ? (
+          <p className="text-sm text-accent" role="status">
+            {notice}
+          </p>
+        ) : null}
+        {!loading && segments.length === 0 ? (
+          <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">
+            No segments yet. Create one to reuse the same audience across flags.
+          </p>
+        ) : null}
         <div className="space-y-3">
           {segments.map((segment) => (
-            <div key={segment.key} className="rounded-xl border border-ink-700 bg-ink-900 p-4">
-              <div className="flex items-center justify-between">
+            <article key={segment.key} className="rounded-2xl border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="font-medium">{segment.name ?? segment.key}</div>
-                  <div className="font-mono text-xs text-slate-500">{segment.key}</div>
+                  <h2 className="font-semibold">{segment.name ?? segment.key}</h2>
+                  <p className="font-mono text-sm text-muted">{segment.key}</p>
+                  {segment.description ? <p className="mt-1 text-sm text-muted">{segment.description}</p> : null}
                 </div>
                 <div className="flex gap-2">
-                  <button
+                  <Button
                     type="button"
-                    className="text-xs text-accent"
+                    variant="secondary"
                     onClick={() => {
                       setEditingKey(segment.key);
                       setDraft(segment);
                     }}
                   >
                     Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="text-xs text-rose-400"
-                    onClick={async () => {
-                      await api.deleteSegment(envKey, segment.key);
-                      await load();
-                    }}
-                  >
+                  </Button>
+                  <Button type="button" variant="danger" onClick={() => setPendingDelete(segment)}>
                     Delete
-                  </button>
+                  </Button>
                 </div>
               </div>
-              <div className="mt-2 text-xs text-slate-400">
-                Included: {segment.includedKeys.join(", ") || "—"} · Excluded:{" "}
-                {segment.excludedKeys.join(", ") || "—"} · Rules: {segment.rules.length}
-              </div>
-            </div>
+              <p className="mt-3 text-sm text-muted">
+                Included: {segment.includedKeys.join(", ") || "none"} · Excluded: {segment.excludedKeys.join(", ") || "none"}
+              </p>
+              <p className="text-sm text-muted">
+                {segment.rules.length
+                  ? segment.rules
+                      .map((rule) =>
+                        rule.clauses
+                          .map((clause) => `${clause.attribute} ${OPERATOR_LABELS[clause.operator]} ${clause.values.join(", ")}`)
+                          .join(" and "),
+                      )
+                      .join(" or ")
+                  : "No attribute rules"}
+              </p>
+            </article>
           ))}
         </div>
       </div>
-      <div className="rounded-xl border border-ink-700 bg-ink-900 p-4 space-y-3 h-fit">
-        <h2 className="font-medium">{editingKey ? `Edit ${editingKey}` : "New segment"}</h2>
-        {error && <p className="text-sm text-rose-400">{error}</p>}
-        <input
-          data-testid="segment-key"
-          disabled={Boolean(editingKey)}
-          className="w-full rounded-md border border-ink-600 bg-ink-800 px-3 py-2 font-mono text-sm"
-          placeholder="segment-key"
-          value={draft.key}
-          onChange={(e) => setDraft({ ...draft, key: e.target.value })}
-        />
-        <input
-          data-testid="segment-name"
-          className="w-full rounded-md border border-ink-600 bg-ink-800 px-3 py-2 text-sm"
-          placeholder="Name"
-          value={draft.name ?? ""}
-          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-        />
-        <label className="block text-xs text-slate-500">Included keys</label>
-        <input
-          data-testid="segment-included"
-          className="w-full rounded-md border border-ink-600 bg-ink-800 px-3 py-2 font-mono text-sm"
-          value={draft.includedKeys.join(", ")}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              includedKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-            })
-          }
-        />
-        <label className="block text-xs text-slate-500">Excluded keys</label>
-        <input
-          data-testid="segment-excluded"
-          className="w-full rounded-md border border-ink-600 bg-ink-800 px-3 py-2 font-mono text-sm"
-          value={draft.excludedKeys.join(", ")}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              excludedKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-            })
-          }
-        />
+      <div className="h-fit space-y-3 rounded-2xl border border-line bg-surface p-4">
+        <h2 className="font-semibold">{editingKey ? `Edit ${editingKey}` : "New segment"}</h2>
+        <Field label="Segment key" htmlFor="segment-key">
+          <Input
+            id="segment-key"
+            data-testid="segment-key"
+            disabled={Boolean(editingKey)}
+            className="font-mono"
+            value={draft.key}
+            onChange={(e) => setDraft({ ...draft, key: e.target.value })}
+          />
+        </Field>
+        <Field label="Name" htmlFor="segment-name">
+          <Input
+            id="segment-name"
+            data-testid="segment-name"
+            value={draft.name ?? ""}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+        </Field>
+        <Field label="Included keys" htmlFor="segment-included" hint="Comma-separated targeting keys.">
+          <Input
+            id="segment-included"
+            data-testid="segment-included"
+            className="font-mono"
+            value={draft.includedKeys.join(", ")}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                includedKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+              })
+            }
+          />
+        </Field>
+        <Field label="Excluded keys" htmlFor="segment-excluded" hint="Excludes win over includes and rules.">
+          <Input
+            id="segment-excluded"
+            data-testid="segment-excluded"
+            className="font-mono"
+            value={draft.excludedKeys.join(", ")}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                excludedKeys: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+              })
+            }
+          />
+        </Field>
         <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-500">Attribute rules</span>
-          <button
+          <p className="text-sm font-medium">Attribute rules</p>
+          <Button
             type="button"
-            className="text-xs text-accent"
+            variant="secondary"
             onClick={() =>
               setDraft({
                 ...draft,
-                rules: [
-                  ...draft.rules,
-                  { clauses: [{ attribute: "plan", operator: "equals", values: ["enterprise"] }] },
-                ],
+                rules: [...draft.rules, { clauses: [{ attribute: "plan", operator: "equals", values: ["enterprise"] }] }],
               })
             }
           >
             Add rule
-          </button>
+          </Button>
         </div>
         {draft.rules.map((rule, ruleIndex) => (
-          <div key={ruleIndex} className="space-y-2 rounded-md border border-ink-700 p-2">
+          <div key={ruleIndex} className="space-y-2">
             {rule.clauses.map((clause, clauseIndex) => (
-              <div key={clauseIndex} className="grid grid-cols-3 gap-1">
-                <input
-                  className="rounded border border-ink-600 bg-ink-800 px-2 py-1 text-xs"
+              <div key={clauseIndex} className="grid gap-2">
+                <Input
+                  aria-label="Rule attribute"
                   value={clause.attribute}
                   onChange={(e) => {
                     const rules = draft.rules.map((item, i) =>
@@ -187,8 +210,8 @@ export default function SegmentsPage() {
                     setDraft({ ...draft, rules });
                   }}
                 />
-                <select
-                  className="rounded border border-ink-600 bg-ink-800 px-2 py-1 text-xs"
+                <Select
+                  aria-label="Rule operator"
                   value={clause.operator}
                   onChange={(e) => {
                     const rules = draft.rules.map((item, i) =>
@@ -205,12 +228,14 @@ export default function SegmentsPage() {
                   }}
                 >
                   {OPERATORS.map((op) => (
-                    <option key={op}>{op}</option>
+                    <option key={op} value={op}>
+                      {OPERATOR_LABELS[op]}
+                    </option>
                   ))}
-                </select>
-                <input
-                  className="rounded border border-ink-600 bg-ink-800 px-2 py-1 text-xs"
-                  value={clause.values.join(",")}
+                </Select>
+                <Input
+                  aria-label="Rule values"
+                  value={clause.values.join(", ")}
                   onChange={(e) => {
                     const rules = draft.rules.map((item, i) =>
                       i === ruleIndex
@@ -218,7 +243,7 @@ export default function SegmentsPage() {
                             ...item,
                             clauses: item.clauses.map((c, j) =>
                               j === clauseIndex
-                                ? { ...c, values: e.target.value.split(",").map((s) => s.trim()) }
+                                ? { ...c, values: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }
                                 : c,
                             ),
                           }
@@ -231,15 +256,40 @@ export default function SegmentsPage() {
             ))}
           </div>
         ))}
-        <button
-          type="button"
-          data-testid="save-segment"
-          onClick={() => void save()}
-          className="rounded-md bg-accent px-3 py-2 text-sm font-medium"
-        >
-          {editingKey ? "Update segment" : "Create segment"}
-        </button>
+        <div className="flex gap-2">
+          {editingKey ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setEditingKey(null);
+                setDraft(emptySegment());
+              }}
+            >
+              Cancel
+            </Button>
+          ) : null}
+          <Button type="button" data-testid="save-segment" onClick={() => void save()}>
+            {editingKey ? `Update in ${envName}` : `Create in ${envName}`}
+          </Button>
+        </div>
       </div>
+      <Dialog
+        open={Boolean(pendingDelete)}
+        title={`Delete ${pendingDelete?.key} in ${envName}?`}
+        confirmLabel={`Delete in ${envName}`}
+        danger
+        confirmTestId="confirm-delete-segment"
+        onClose={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          await api.deleteSegment(envKey, pendingDelete.key);
+          setPendingDelete(null);
+          await load();
+        }}
+      >
+        Flags that target this segment will stop matching it.
+      </Dialog>
     </div>
   );
 }

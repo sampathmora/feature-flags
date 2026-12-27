@@ -5,21 +5,27 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
-        ink: {
-          950: "#07090d",
-          900: "#0c1017",
-          800: "#141b26",
-          700: "#1d2736",
-          600: "#2a384c",
-        },
+        canvas: "#eef1f4",
+        surface: "#ffffff",
+        ink: "#12151a",
+        muted: "#3d4654",
+        line: "#d3dae3",
         accent: {
-          DEFAULT: "#5b8cff",
-          dim: "#3d6ae0",
+          DEFAULT: "#0b6e4f",
+          hover: "#095c42",
         },
+        danger: "#9b2c2c",
+        prod: {
+          fg: "#7a2e0e",
+          bg: "#f6d7c3",
+        },
+      },
+      boxShadow: {
+        panel: "0 10px 30px -18px rgba(18, 21, 26, 0.35)",
       },
     },
   },

@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { EnvProvider, useEnv } from "./EnvProvider";
+import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
 
 const NAV = [
   { href: "/", label: "Flags" },
@@ -12,62 +15,119 @@ const NAV = [
 
 function ShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { environments, envKey, setEnvKey, environment } = useEnv();
+  const { environments, envKey, setEnvKey, environment, envName, loadError } = useEnv();
+  const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isProd = envKey === "prod";
 
   const copySdkKey = async () => {
     if (!environment?.sdkKey) return;
     await navigator.clipboard.writeText(environment.sdkKey);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
   };
 
+  const nav = (
+    <nav className="flex flex-col gap-1" aria-label="Primary">
+      {NAV.map((item) => {
+        const active =
+          item.href === "/"
+            ? pathname === "/" || pathname.startsWith("/flags")
+            : pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={`${item.href}${envKey ? `?env=${envKey}` : ""}`}
+            onClick={() => setMenuOpen(false)}
+            className={`rounded-lg px-3 py-2.5 text-sm font-medium ${
+              active ? "bg-[#e5f4ed] text-accent" : "text-muted hover:bg-canvas hover:text-ink"
+            }`}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  const envControls = (
+    <div className="space-y-2">
+      <label htmlFor="env-switcher" className="text-sm font-medium text-ink">
+        Environment
+      </label>
+      <Select
+        id="env-switcher"
+        data-testid="env-switcher"
+        value={envKey}
+        onChange={(e) => setEnvKey(e.target.value)}
+      >
+        {environments.map((env) => (
+          <option key={env.key} value={env.key}>
+            {env.name}
+          </option>
+        ))}
+      </Select>
+      {environment?.configVersion ? (
+        <p className="text-sm text-muted">Config version {environment.configVersion}</p>
+      ) : null}
+      <Button
+        type="button"
+        variant="secondary"
+        data-testid="copy-sdk-key"
+        className="w-full justify-start font-mono text-xs"
+        disabled={!environment?.sdkKey}
+        aria-label={`Copy ${envName} SDK key`}
+        onClick={() => void copySdkKey()}
+      >
+        {copied ? "Copied" : environment?.sdkKey ? `Copy SDK key · ${environment.sdkKey.slice(0, 14)}…` : "Loading SDK key"}
+      </Button>
+      <p className="sr-only" role="status">
+        {copied ? "SDK key copied" : ""}
+      </p>
+      {loadError ? <p className="text-sm text-danger">{loadError}</p> : null}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen grid grid-cols-[240px_1fr]">
-      <aside className="border-r border-ink-700 bg-ink-900 px-4 py-5 flex flex-col gap-6">
-        <div>
-          <div className="text-xs uppercase tracking-[0.2em] text-slate-500">OpenFeature</div>
-          <div className="text-lg font-semibold mt-1">Feature Flags</div>
+    <div className="min-h-screen bg-canvas text-ink">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+      <div className="lg:grid lg:grid-cols-[232px_1fr]">
+        <aside className="hidden border-r border-line bg-surface px-4 py-5 lg:flex lg:min-h-screen lg:flex-col lg:gap-6">
+          <div>
+            <p className="text-lg font-semibold">Feature Flags</p>
+            <p className="text-sm text-muted">OpenFeature admin</p>
+          </div>
+          {nav}
+          <div className="mt-auto">{envControls}</div>
+        </aside>
+        <div className="min-w-0">
+          <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
+            <p className="font-semibold">Feature Flags</p>
+            <Button type="button" variant="secondary" onClick={() => setMenuOpen((open) => !open)}>
+              {menuOpen ? "Close" : "Menu"}
+            </Button>
+          </header>
+          {menuOpen ? (
+            <div className="space-y-4 border-b border-line bg-surface px-4 py-4 lg:hidden">
+              {nav}
+              {envControls}
+            </div>
+          ) : null}
+          {isProd ? (
+            <div
+              data-testid="prod-banner"
+              className="border-b border-[#e2b394] bg-prod-bg px-4 py-2 text-sm font-semibold text-prod-fg"
+            >
+              Production is live. Disables, saves, and deletes affect real traffic.
+            </div>
+          ) : null}
+          <main id="main" className="min-w-0">
+            {children}
+          </main>
         </div>
-        <nav className="flex flex-col gap-1">
-          {NAV.map((item) => {
-            const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-md px-3 py-2 text-sm ${
-                  active ? "bg-ink-700 text-white" : "text-slate-400 hover:bg-ink-800 hover:text-white"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-auto space-y-2">
-          <label className="text-xs text-slate-500">Environment</label>
-          <select
-            data-testid="env-switcher"
-            className="w-full rounded-md border border-ink-600 bg-ink-800 px-2 py-2 text-sm"
-            value={envKey}
-            onChange={(e) => setEnvKey(e.target.value)}
-          >
-            {environments.map((env) => (
-              <option key={env.key} value={env.key}>
-                {env.key}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            data-testid="copy-sdk-key"
-            onClick={() => void copySdkKey()}
-            className="w-full rounded-md border border-ink-600 bg-ink-800 px-2 py-2 text-left text-xs font-mono text-slate-300 hover:border-accent"
-            title={environment?.sdkKey}
-          >
-            {environment?.sdkKey ? `${environment.sdkKey.slice(0, 18)}…` : "Loading SDK key"}
-          </button>
-        </div>
-      </aside>
-      <main className="min-w-0 bg-ink-950">{children}</main>
+      </div>
     </div>
   );
 }

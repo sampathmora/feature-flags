@@ -1,54 +1,69 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useEnv } from "@/components/EnvProvider";
+import { Badge } from "@/components/ui/Badge";
 import { api } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
 
 export default function AuditPage() {
-  const { envKey } = useEnv();
+  const { envKey, envName } = useEnv();
   const [rows, setRows] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api.audit(envKey).then(setRows);
+    setLoading(true);
+    void api
+      .audit(envKey)
+      .then((data) => {
+        setRows(data);
+        setError(null);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the audit log. Retry."))
+      .finally(() => setLoading(false));
   }, [envKey]);
 
   return (
-    <div className="p-6 space-y-4">
-      <h1 className="text-2xl font-semibold">Audit log</h1>
-      <p className="text-sm text-slate-400">Chronological history of flag and segment changes in {envKey}.</p>
-      <div className="rounded-xl border border-ink-700 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-ink-900 text-slate-400">
-            <tr>
-              <th className="text-left px-4 py-3 font-medium">Time</th>
-              <th className="text-left px-4 py-3 font-medium">Action</th>
-              <th className="text-left px-4 py-3 font-medium">Entity</th>
-              <th className="text-left px-4 py-3 font-medium">Summary</th>
-            </tr>
-          </thead>
-          <tbody>
+    <div className="mx-auto max-w-[1100px] space-y-4 p-4 lg:p-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Audit log</h1>
+        <p className="text-sm text-muted">Newest changes in {envName} appear first.</p>
+      </div>
+      {loading ? <p className="text-sm text-muted">Loading audit log…</p> : null}
+      {error ? (
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {!loading && !error && rows.length === 0 ? (
+          <p className="p-6 text-sm text-muted">
+            Flag and segment changes in {envName} appear here. Toggle or save a flag to create the first entry.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
             {rows.map((row) => (
-              <tr key={row.id} className="border-t border-ink-800">
-                <td className="px-4 py-3 font-mono text-xs text-slate-400">
-                  {new Date(row.timestamp).toLocaleString()}
-                </td>
-                <td className="px-4 py-3 uppercase text-xs tracking-wide">{row.action}</td>
-                <td className="px-4 py-3 font-mono text-xs">
-                  {row.entityType}:{row.entityKey}
-                </td>
-                <td className="px-4 py-3">{row.summary}</td>
-              </tr>
+              <li key={row.id} className="grid gap-2 p-4 md:grid-cols-[240px_120px_1fr]">
+                <p className="whitespace-nowrap font-mono text-sm text-muted">{new Date(row.timestamp).toLocaleString()}</p>
+                <Badge>{row.action}</Badge>
+                <div>
+                  {row.entityType === "flag" ? (
+                    <Link href={`/flags/${row.entityKey}?env=${envKey}`} className="font-semibold hover:text-accent">
+                      {row.entityKey}
+                    </Link>
+                  ) : (
+                    <Link href={`/segments?env=${envKey}`} className="font-semibold hover:text-accent">
+                      {row.entityKey}
+                    </Link>
+                  )}
+                  <p className="text-sm text-muted">{row.summary}</p>
+                </div>
+              </li>
             ))}
-            {rows.length === 0 && (
-              <tr>
-                <td className="px-4 py-6 text-slate-500" colSpan={4}>
-                  No changes recorded yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+          </ul>
+        )}
       </div>
     </div>
   );
