@@ -33,10 +33,10 @@ OpenFeature-backed feature toggle system with a custom backend, reusable segment
 - **`packages/evaluator`** — kill switch, individual targets, ordered rules, segments, sticky SHA-256 percentage rollouts.
 - **`packages/openfeature-provider`** — local evaluation with ETag caching, SSE live updates, polling fallback, and optional remote evaluation.
 - **`apps/api`** — environments (`dev` / `staging` / `prod`), flags, segments, audit log, SDK endpoints.
-- **`apps/web`** — LaunchDarkly-style dashboard with a live evaluation playground.
+- **`apps/web`** — LaunchDarkly-style dashboard with a live evaluation playground. On Vercel it also serves `/api/v1/*` from an ephemeral in-memory store so the dashboard can run without `apps/api`.
 - **`examples/demo-app`** — Node process that prints live OpenFeature evaluations.
 
-SQLite is the default store. Schema columns are text/integer/JSON so Postgres is a driver-and-dialect swap.
+SQLite is the default store for `apps/api`. Schema columns are text/integer/JSON so Postgres is a driver-and-dialect swap. The Vercel dashboard uses a process-local in-memory store seeded with the same environments, flags, and segments; data resets on cold start.
 
 ## Quick start
 
@@ -48,6 +48,21 @@ pnpm dev
 - Dashboard: http://localhost:3000
 - API: http://localhost:4000
 - Health: http://localhost:4000/health
+
+`pnpm --filter @feature-flags/web dev` points the dashboard at `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`). Production / `next start` uses same-origin `/api/v1/*` when that variable is unset.
+
+## Deploy on Vercel
+
+The dashboard can run as a single Next.js project with no separate API or database.
+
+1. Import `sampathmora/feature-flags`.
+2. Set **Root Directory** to `apps/web`.
+3. Leave **Framework Preset** as Next.js.
+4. Install Command: `pnpm install --frozen-lockfile` (or leave the default; Vercel detects the pnpm workspace).
+5. Build Command: `pnpm build` (or leave the default Next.js build).
+6. Do **not** set `NEXT_PUBLIC_API_URL` unless you want the UI to call an external `apps/api` host.
+
+Storage is ephemeral and in-memory. Flag edits survive only for the life of a warm serverless instance.
 
 In another terminal:
 
