@@ -354,7 +354,9 @@ export function FlagEditor({
               value={flag.type}
               onChange={(e) => {
                 if (!isNew) return;
-                setConfirmType(e.target.value as FlagType);
+                const nextType = e.target.value as FlagType;
+                if (nextType === flag.type) return;
+                setConfirmType(nextType);
               }}
             >
               <option value="boolean">Boolean</option>
